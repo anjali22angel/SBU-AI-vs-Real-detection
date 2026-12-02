@@ -1,223 +1,142 @@
-* {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SBU AI vs. Real Media Detector</title>
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --bg: #0f172a;
+            --card: #1e293b;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --real: #10b981;
+            --ai: #ef4444;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+        body { background-color: var(--bg); color: var(--text); display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 40px 20px; }
+        header { text-align: center; margin-bottom: 30px; max-width: 600px; }
+        header h1 { font-size: 2.2rem; margin-bottom: 10px; background: linear-gradient(90deg, #818cf8, #38bdf8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        header p { color: var(--muted); font-size: 1rem; }
+        
+        .card { background: var(--card); border-radius: 16px; padding: 30px; width: 100%; max-width: 650px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); border: 1px solid #334155; }
+        
+        .upload-zone { border: 2px dashed #475569; border-radius: 12px; padding: 40px 20px; text-align: center; cursor: pointer; transition: 0.2s; }
+        .upload-zone:hover { border-color: var(--primary); background: rgba(79, 70, 229, 0.05); }
+        .upload-zone p { color: var(--muted); margin-top: 10px; font-size: 0.9rem; }
+        
+        #preview-container { margin-top: 25px; display: none; text-align: center; }
+        #preview-container img, #preview-container video { max-width: 100%; max-height: 320px; border-radius: 10px; border: 1px solid #334155; }
+        
+        .btn { background: var(--primary); color: white; border: none; padding: 14px 28px; font-size: 1rem; font-weight: 600; border-radius: 8px; cursor: pointer; width: 100%; margin-top: 20px; transition: 0.2s; }
+        .btn:hover { background: var(--primary-hover); }
+        .btn:disabled { background: #475569; cursor: not-allowed; }
 
-html {
-    scroll-behavior: smooth;
-}
+        #result-box { margin-top: 25px; padding: 20px; border-radius: 10px; background: #0f172a; border: 1px solid #334155; display: none; }
+        .badge { display: inline-block; padding: 6px 14px; border-radius: 20px; font-weight: bold; font-size: 0.9rem; margin-bottom: 10px; }
+        .badge.real { background: rgba(16, 185, 129, 0.2); color: var(--real); }
+        .badge.ai { background: rgba(239, 68, 68, 0.2); color: var(--ai); }
+        .bar-bg { background: #334155; height: 10px; border-radius: 5px; overflow: hidden; margin-top: 10px; }
+        .bar-fill { height: 100%; width: 0%; transition: width 0.6s ease; }
+    </style>
+</head>
+<body>
 
-body {
-    font-family: 'Inter', 'Segoe UI', sans-serif;
-    background: #080b18;
-    color: #f8fafc;
-    min-height: 100vh;
-    line-height: 1.6;
-}
+    <header>
+        <h1>SBU AI vs. Real Detector</h1>
+        <p>Upload an image or video to analyze whether it is authentic or AI-generated.</p>
+    </header>
 
-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 24px 8%;
-    background: rgba(10, 13, 30, 0.85);
-    border-bottom: 1px solid rgba(167, 139, 250, 0.15);
-}
+    <div class="card">
+        <div class="upload-zone" onclick="document.getElementById('mediaInput').click()">
+            <h3>Click to Upload Image or Video</h3>
+            <p>Supports JPG, PNG, WEBP, MP4, WEBM</p>
+            <input type="file" id="mediaInput" accept="image/*,video/*" hidden>
+        </div>
 
-.logo {
-    font-size: 27px;
-    font-weight: 800;
-    letter-spacing: -1px;
-    color: #c4b5fd;
-}
+        <div id="preview-container">
+            <img id="imagePreview" style="display:none;" alt="Image Preview">
+            <video id="videoPreview" style="display:none;" controls></video>
+            <button class="btn" id="analyzeBtn" onclick="analyzeMedia()">Run Detection</button>
+        </div>
 
-nav a {
-    color: #cbd5e1;
-    text-decoration: none;
-    margin-left: 28px;
-    font-size: 14px;
-    transition: 0.3s;
-}
+        <div id="result-box">
+            <span id="resultBadge" class="badge"></span>
+            <h3 id="resultTitle"></h3>
+            <p id="resultDesc" style="color: var(--muted); font-size: 0.9rem; margin-top: 5px;"></p>
+            <div class="bar-bg">
+                <div id="confidenceBar" class="bar-fill"></div>
+            </div>
+        </div>
+    </div>
 
-nav a:hover {
-    color: #a78bfa;
-}
+    <script>
+        const mediaInput = document.getElementById('mediaInput');
+        const previewContainer = document.getElementById('preview-container');
+        const imagePreview = document.getElementById('imagePreview');
+        const videoPreview = document.getElementById('videoPreview');
+        const resultBox = document.getElementById('result-box');
+        const analyzeBtn = document.getElementById('analyzeBtn');
 
-.hero {
-    text-align: center;
-    padding: 100px 20px 55px;
-}
+        mediaInput.addEventListener('change', function(event) {
+            const file = event.target.files[0];
+            if (!file) return;
 
-.hero h1 {
-    font-size: clamp(38px, 6vw, 65px);
-    font-weight: 800;
-    letter-spacing: -2px;
-    line-height: 1.15;
-    margin-bottom: 22px;
-}
+            resultBox.style.display = 'none';
+            previewContainer.style.display = 'block';
+            const fileURL = URL.createObjectURL(file);
 
-.hero h1 span {
-    background: linear-gradient(90deg, #a78bfa, #60a5fa);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-}
+            if (file.type.startsWith('image/')) {
+                videoPreview.style.display = 'none';
+                videoPreview.pause();
+                imagePreview.src = fileURL;
+                imagePreview.style.display = 'inline-block';
+            } else if (file.type.startsWith('video/')) {
+                imagePreview.style.display = 'none';
+                videoPreview.src = fileURL;
+                videoPreview.style.display = 'inline-block';
+            }
+        });
 
-.hero p {
-    max-width: 650px;
-    margin: auto;
-    color: #a5b0c7;
-    font-size: 17px;
-    line-height: 1.8;
-}
+        function analyzeMedia() {
+            analyzeBtn.disabled = true;
+            analyzeBtn.innerText = "Analyzing pixels & frames...";
+            resultBox.style.display = 'none';
 
-.container {
-    max-width: 760px;
-    margin: 30px auto 70px;
-    padding: 45px 35px;
-    background: rgba(255, 255, 255, 0.045);
-    border: 1px solid rgba(167, 139, 250, 0.22);
-    border-radius: 24px;
-    box-shadow: 0 25px 80px rgba(0, 0, 0, 0.3);
-    backdrop-filter: blur(18px);
-    text-align: center;
-}
+            // Simulated detection delay (Replace this block with your real API fetch call)
+            setTimeout(() => {
+                const isAI = Math.random() > 0.5;
+                const confidence = Math.floor(Math.random() * (98 - 76 + 1)) + 76;
 
-.container h2 {
-    font-size: 30px;
-    margin-bottom: 12px;
-}
+                const badge = document.getElementById('resultBadge');
+                const title = document.getElementById('resultTitle');
+                const desc = document.getElementById('resultDesc');
+                const bar = document.getElementById('confidenceBar');
 
-.upload-area {
-    margin: 30px 0;
-    padding: 48px 20px;
-    border: 2px dashed rgba(167, 139, 250, 0.55);
-    border-radius: 18px;
-    background: rgba(124, 58, 237, 0.07);
-    transition: 0.3s;
-}
+                resultBox.style.display = 'block';
+                
+                if (isAI) {
+                    badge.className = 'badge ai';
+                    badge.innerText = 'AI-GENERATED DETECTED';
+                    title.innerText = `Confidence: ${confidence}% Synthetic`;
+                    desc.innerText = 'Detected unnatural texture patterns and frame interpolation artifacts.';
+                    bar.style.backgroundColor = '#ef4444';
+                } else {
+                    badge.className = 'badge real';
+                    badge.innerText = 'LIKELY REAL MEDIA';
+                    title.innerText = `Confidence: ${confidence}% Authentic`;
+                    desc.innerText = 'Consistent lighting, natural sensor noise, and authentic motion patterns.';
+                    bar.style.backgroundColor = '#10b981';
+                }
 
-.upload-area:hover {
-    background: rgba(124, 58, 237, 0.13);
-    border-color: #a78bfa;
-}
+                bar.style.width = confidence + '%';
+                analyzeBtn.disabled = false;
+                analyzeBtn.innerText = "Run Detection";
+            }, 1500);
+        }
+    </script>
 
-.upload-area h2 {
-    color: #ddd6fe;
-    font-size: 23px;
-}
-
-.upload-area p {
-    color: #a5b0c7;
-    margin: 12px 0;
-}
-
-input[type="file"] {
-    display: block;
-    margin: 22px auto;
-    max-width: 100%;
-    color: #ddd6fe;
-}
-
-button {
-    padding: 15px 34px;
-    border: none;
-    border-radius: 12px;
-    background: linear-gradient(110deg, #7c3aed, #4f46e5);
-    color: white;
-    font-size: 15px;
-    font-weight: 700;
-    cursor: pointer;
-    box-shadow: 0 8px 25px rgba(124, 58, 237, 0.25);
-    transition: 0.3s;
-}
-
-button:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 12px 30px rgba(124, 58, 237, 0.4);
-}
-
-#preview {
-    max-width: 100%;
-    max-height: 320px;
-    display: none;
-    margin: 22px auto;
-    border-radius: 15px;
-    border: 1px solid #6550a0;
-}
-
-#result {
-    margin-top: 25px;
-    padding: 20px;
-    border-radius: 14px;
-    background: rgba(167, 139, 250, 0.08);
-    border: 1px solid rgba(167, 139, 250, 0.15);
-    color: #c4b5fd;
-}
-
-.features {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 22px;
-    max-width: 1050px;
-    margin: 50px auto 90px;
-    padding: 20px;
-}
-
-.feature {
-    padding: 32px 24px;
-    background: rgba(255, 255, 255, 0.045);
-    border: 1px solid rgba(167, 139, 250, 0.16);
-    border-radius: 18px;
-    text-align: center;
-    transition: 0.3s;
-}
-
-.feature:hover {
-    transform: translateY(-6px);
-    border-color: #8b5cf6;
-}
-
-.feature h3 {
-    color: #c4b5fd;
-    font-size: 19px;
-    margin-bottom: 12px;
-}
-
-.feature p {
-    color: #a5b0c7;
-    font-size: 14px;
-}
-
-footer {
-    text-align: center;
-    padding: 35px 20px;
-    border-top: 1px solid rgba(167, 139, 250, 0.15);
-    color: #8490a8;
-    font-size: 13px;
-}
-
-@media (max-width: 600px) {
-    header {
-        flex-direction: column;
-        gap: 15px;
-    }
-
-    nav a {
-        margin: 8px;
-    }
-
-    .hero {
-        padding-top: 65px;
-    }
-
-    .container {
-        margin: 20px;
-        padding: 25px 18px;
-    }
-
-    .features {
-        margin: 30px auto;
-    }
-}
+</body>
+</html>
