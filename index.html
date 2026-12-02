@@ -3,140 +3,344 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SBU AI vs. Real Media Detector</title>
+    <title>SBU | AI Media Forensics</title>
+    <link href="https://googleapis.com" rel="stylesheet">
     <style>
         :root {
-            --primary: #4f46e5;
-            --primary-hover: #4338ca;
-            --bg: #0f172a;
-            --card: #1e293b;
-            --text: #f8fafc;
-            --muted: #94a3b8;
-            --real: #10b981;
-            --ai: #ef4444;
+            --bg-dark: #07050f;
+            --surface: rgba(24, 16, 46, 0.65);
+            --surface-border: rgba(168, 85, 247, 0.22);
+            --purple-glow: #9333ea;
+            --purple-light: #c084fc;
+            --accent-pink: #e879f9;
+            --text-main: #f8fafc;
+            --text-muted: #a59cb8;
+            --real-color: #10b981;
+            --ai-color: #f43f5e;
         }
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
-        body { background-color: var(--bg); color: var(--text); display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 40px 20px; }
-        header { text-align: center; margin-bottom: 30px; max-width: 600px; }
-        header h1 { font-size: 2.2rem; margin-bottom: 10px; background: linear-gradient(90deg, #818cf8, #38bdf8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-        header p { color: var(--muted); font-size: 1rem; }
-        
-        .card { background: var(--card); border-radius: 16px; padding: 30px; width: 100%; max-width: 650px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); border: 1px solid #334155; }
-        
-        .upload-zone { border: 2px dashed #475569; border-radius: 12px; padding: 40px 20px; text-align: center; cursor: pointer; transition: 0.2s; }
-        .upload-zone:hover { border-color: var(--primary); background: rgba(79, 70, 229, 0.05); }
-        .upload-zone p { color: var(--muted); margin-top: 10px; font-size: 0.9rem; }
-        
-        #preview-container { margin-top: 25px; display: none; text-align: center; }
-        #preview-container img, #preview-container video { max-width: 100%; max-height: 320px; border-radius: 10px; border: 1px solid #334155; }
-        
-        .btn { background: var(--primary); color: white; border: none; padding: 14px 28px; font-size: 1rem; font-weight: 600; border-radius: 8px; cursor: pointer; width: 100%; margin-top: 20px; transition: 0.2s; }
-        .btn:hover { background: var(--primary-hover); }
-        .btn:disabled { background: #475569; cursor: not-allowed; }
 
-        #result-box { margin-top: 25px; padding: 20px; border-radius: 10px; background: #0f172a; border: 1px solid #334155; display: none; }
-        .badge { display: inline-block; padding: 6px 14px; border-radius: 20px; font-weight: bold; font-size: 0.9rem; margin-bottom: 10px; }
-        .badge.real { background: rgba(16, 185, 129, 0.2); color: var(--real); }
-        .badge.ai { background: rgba(239, 68, 68, 0.2); color: var(--ai); }
-        .bar-bg { background: #334155; height: 10px; border-radius: 5px; overflow: hidden; margin-top: 10px; }
-        .bar-fill { height: 100%; width: 0%; transition: width 0.6s ease; }
-    </style>
-</head>
-<body>
-
-    <header>
-        <h1>SBU AI vs. Real Detector</h1>
-        <p>Upload an image or video to analyze whether it is authentic or AI-generated.</p>
-    </header>
-
-    <div class="card">
-        <div class="upload-zone" onclick="document.getElementById('mediaInput').click()">
-            <h3>Click to Upload Image or Video</h3>
-            <p>Supports JPG, PNG, WEBP, MP4, WEBM</p>
-            <input type="file" id="mediaInput" accept="image/*,video/*" hidden>
-        </div>
-
-        <div id="preview-container">
-            <img id="imagePreview" style="display:none;" alt="Image Preview">
-            <video id="videoPreview" style="display:none;" controls></video>
-            <button class="btn" id="analyzeBtn" onclick="analyzeMedia()">Run Detection</button>
-        </div>
-
-        <div id="result-box">
-            <span id="resultBadge" class="badge"></span>
-            <h3 id="resultTitle"></h3>
-            <p id="resultDesc" style="color: var(--muted); font-size: 0.9rem; margin-top: 5px;"></p>
-            <div class="bar-bg">
-                <div id="confidenceBar" class="bar-fill"></div>
-            </div>
-        </div>
-    </div>
-
-    <script>
-        const mediaInput = document.getElementById('mediaInput');
-        const previewContainer = document.getElementById('preview-container');
-        const imagePreview = document.getElementById('imagePreview');
-        const videoPreview = document.getElementById('videoPreview');
-        const resultBox = document.getElementById('result-box');
-        const analyzeBtn = document.getElementById('analyzeBtn');
-
-        mediaInput.addEventListener('change', function(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-
-            resultBox.style.display = 'none';
-            previewContainer.style.display = 'block';
-            const fileURL = URL.createObjectURL(file);
-
-            if (file.type.startsWith('image/')) {
-                videoPreview.style.display = 'none';
-                videoPreview.pause();
-                imagePreview.src = fileURL;
-                imagePreview.style.display = 'inline-block';
-            } else if (file.type.startsWith('video/')) {
-                imagePreview.style.display = 'none';
-                videoPreview.src = fileURL;
-                videoPreview.style.display = 'inline-block';
-            }
-        });
-
-        function analyzeMedia() {
-            analyzeBtn.disabled = true;
-            analyzeBtn.innerText = "Analyzing pixels & frames...";
-            resultBox.style.display = 'none';
-
-            // Simulated detection delay (Replace this block with your real API fetch call)
-            setTimeout(() => {
-                const isAI = Math.random() > 0.5;
-                const confidence = Math.floor(Math.random() * (98 - 76 + 1)) + 76;
-
-                const badge = document.getElementById('resultBadge');
-                const title = document.getElementById('resultTitle');
-                const desc = document.getElementById('resultDesc');
-                const bar = document.getElementById('confidenceBar');
-
-                resultBox.style.display = 'block';
-                
-                if (isAI) {
-                    badge.className = 'badge ai';
-                    badge.innerText = 'AI-GENERATED DETECTED';
-                    title.innerText = `Confidence: ${confidence}% Synthetic`;
-                    desc.innerText = 'Detected unnatural texture patterns and frame interpolation artifacts.';
-                    bar.style.backgroundColor = '#ef4444';
-                } else {
-                    badge.className = 'badge real';
-                    badge.innerText = 'LIKELY REAL MEDIA';
-                    title.innerText = `Confidence: ${confidence}% Authentic`;
-                    desc.innerText = 'Consistent lighting, natural sensor noise, and authentic motion patterns.';
-                    bar.style.backgroundColor = '#10b981';
-                }
-
-                bar.style.width = confidence + '%';
-                analyzeBtn.disabled = false;
-                analyzeBtn.innerText = "Run Detection";
-            }, 1500);
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
         }
-    </script>
 
-</body>
-</html>
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 40px 20px;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* Ambient Background Glows */
+        .ambient-orb {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(110px);
+            z-index: -1;
+            pointer-events: none;
+        }
+        .orb-1 {
+            width: 450px;
+            height: 450px;
+            background: rgba(126, 34, 206, 0.28);
+            top: -100px;
+            left: -100px;
+        }
+        .orb-2 {
+            width: 500px;
+            height: 500px;
+            background: rgba(88, 28, 135, 0.25);
+            bottom: -150px;
+            right: -100px;
+        }
+
+        /* Header */
+        header {
+            text-align: center;
+            margin-bottom: 36px;
+            max-width: 620px;
+        }
+
+        .pill-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 14px;
+            border-radius: 99px;
+            background: rgba(147, 51, 234, 0.15);
+            border: 1px solid rgba(192, 132, 252, 0.3);
+            color: var(--purple-light);
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            margin-bottom: 16px;
+        }
+
+        .pill-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--accent-pink);
+            box-shadow: 0 0 8px var(--accent-pink);
+        }
+
+        header h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            line-height: 1.2;
+            margin-bottom: 12px;
+            background: linear-gradient(135deg, #ffffff 30%, #d8b4fe 75%, #a855f7 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        header p {
+            color: var(--text-muted);
+            font-size: 1.02rem;
+            line-height: 1.6;
+        }
+
+        /* Main Glass Card */
+        .glass-card {
+            background: var(--surface);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid var(--surface-border);
+            border-radius: 24px;
+            padding: 36px;
+            width: 100%;
+            max-width: 660px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.65),
+                        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            transition: transform 0.3s ease;
+        }
+
+        /* Drag & Drop Zone */
+        .upload-zone {
+            border: 1.5px dashed rgba(192, 132, 252, 0.35);
+            background: rgba(15, 10, 30, 0.45);
+            border-radius: 18px;
+            padding: 48px 24px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .upload-zone:hover, .upload-zone.dragover {
+            border-color: var(--purple-light);
+            background: rgba(147, 51, 234, 0.12);
+            box-shadow: 0 0 30px rgba(147, 51, 234, 0.15);
+        }
+
+        .upload-icon {
+            width: 54px;
+            height: 54px;
+            margin: 0 auto 16px;
+            border-radius: 14px;
+            background: linear-gradient(135deg, rgba(168, 85, 247, 0.25), rgba(107, 33, 168, 0.25));
+            border: 1px solid rgba(192, 132, 252, 0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--purple-light);
+        }
+
+        .upload-zone h3 {
+            font-size: 1.15rem;
+            font-weight: 600;
+            margin-bottom: 6px;
+            color: #fff;
+        }
+
+        .upload-zone p {
+            color: var(--text-muted);
+            font-size: 0.88rem;
+        }
+
+        /* Preview & Scanning Overlay */
+        #preview-section {
+            display: none;
+            margin-top: 24px;
+        }
+
+        .media-wrapper {
+            position: relative;
+            border-radius: 16px;
+            overflow: hidden;
+            background: #05030a;
+            border: 1px solid rgba(192, 132, 252, 0.25);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .media-wrapper img, .media-wrapper video {
+            max-width: 100%;
+            max-height: 360px;
+            display: block;
+        }
+
+        /* Scanning Laser Animation */
+        .scanner-beam {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: linear-gradient(90deg, transparent, #e879f9, #a855f7, transparent);
+            box-shadow: 0 0 20px 4px rgba(192, 132, 252, 0.8);
+            animation: scanMove 1.6s infinite ease-in-out;
+            z-index: 10;
+        }
+
+        @keyframes scanMove {
+            0% { top: 0%; opacity: 0; }
+            15% { opacity: 1; }
+            85% { opacity: 1; }
+            100% { top: 100%; opacity: 0; }
+        }
+
+        .file-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 12px;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        .change-link {
+            color: var(--purple-light);
+            cursor: pointer;
+            text-decoration: underline;
+            background: none;
+            border: none;
+            font-size: 0.85rem;
+        }
+
+        /* Action Button */
+        .btn-primary {
+            width: 100%;
+            margin-top: 22px;
+            padding: 15px 28px;
+            border-radius: 14px;
+            border: none;
+            font-size: 1rem;
+            font-weight: 600;
+            color: #fff;
+            background: linear-gradient(135deg, #9333ea 0%, #6b21a8 100%);
+            box-shadow: 0 10px 25px -5px rgba(147, 51, 234, 0.5),
+                        inset 0 1px 0 rgba(255, 255, 255, 0.25);
+            cursor: pointer;
+            transition: all 0.25s ease;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 14px 30px -5px rgba(168, 85, 247, 0.65);
+            background: linear-gradient(135deg, #a855f7 0%, #7e22ce 100%);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.65;
+            cursor: not-allowed;
+        }
+
+        /* Forensic Result Box */
+        #result-panel {
+            display: none;
+            margin-top: 26px;
+            padding: 24px;
+            border-radius: 16px;
+            background: rgba(11, 7, 22, 0.85);
+            border: 1px solid rgba(192, 132, 252, 0.25);
+            animation: fadeIn 0.4s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .result-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 14px;
+        }
+
+        .status-pill {
+            padding: 6px 14px;
+            border-radius: 99px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+        }
+
+        .status-pill.real {
+            background: rgba(16, 185, 129, 0.15);
+            color: #34d399;
+            border: 1px solid rgba(16, 185, 129, 0.35);
+        }
+
+        .status-pill.ai {
+            background: rgba(244, 63, 94, 0.15);
+            color: #fb7185;
+            border: 1px solid rgba(244, 63, 94, 0.35);
+        }
+
+        .score-text {
+            font-size: 1.4rem;
+            font-weight: 700;
+        }
+
+        .progress-track {
+            width: 100%;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 99px;
+            overflow: hidden;
+            margin-bottom: 16px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            border-radius: 99px;
+            transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .forensic-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-top: 16px;
+            padding-top: 16px;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .metric-item {
+            background: rgba(255, 255, 255, 0.03);
+            padding: 12px;
+            border-radius: 10px;
+        }
+
+        .metric-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+
+        .metric-value {
